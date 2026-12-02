@@ -1,11 +1,11 @@
 {
-  "score": 86,
+  "score": 87,
   "band": "ACCUMULATE (Phase 1)",
   "confidence": 100,
   "staleWeight": 12,
   "staleNote": "Net Unrealized Profit/Loss 7d",
-  "price": 60582,
-  "date": "2026-12-01",
+  "price": 60028,
+  "date": "2026-12-02",
   "previousBand": "ACCUMULATE (Phase 1)",
   "missingSignals": [],
   "sources": {
