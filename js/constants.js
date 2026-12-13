@@ -271,5 +271,7 @@ const BACKTEST_EVENTS = [
     { date: '2022-11-21', label: '2022-11 bottom (~$15,600, -77%, FTX collapse)' },
     { date: '2023-10-15', label: '2023-10 liquidity reversal (~$27,000)' },
     { date: '2025-10-06', label: '2025-10 top (~$126,200, new ATH)' },
-    { date: '2026-07-01', label: '2026-07 low (~$57,800, -54%)' },
+    // The current cycle's lowest point so far is added at render time from
+    // the price data (renderBacktest), not listed here: a typed-in
+    // '2026-07 low' stayed in this table after price broke below it.
 ];

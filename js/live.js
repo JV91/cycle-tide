@@ -169,8 +169,10 @@ function paintPending() {
             // new ATH made intraday wouldn't register until the daily candle
             // is refetched.
             lastDay.high = Math.max(lastDay.high ?? f.price, f.price);
+            // Same on the way down, so a new cycle low registers live.
+            lastDay.low = Math.min(lastDay.low ?? f.price, f.price);
         } else if (todayTs > lastDay.ts) {
-            days.push({ ts: todayTs, close: f.price, high: f.price });
+            days.push({ ts: todayTs, close: f.price, high: f.price, low: f.price });
             recomputeDerivedSeries();
         }
     }

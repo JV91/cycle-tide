@@ -11,64 +11,100 @@
 //   2012 halving → 2013-11 top: 366d  → 2015-01 bottom: 411d
 //   2016 halving → 2017-12 top: 526d  → 2018-12 bottom: 363d
 //   2020 halving → 2021-11 top: 548d  → 2022-11 bottom: 376d
-//   2024 halving → 2025-10 top: 535d  → 2026-07-01 bottom: 268d
+//   2024 halving → top and low read from the price data, see openCycle()
 //
 // The spread on "days to top" is wide (366–548) and has been drifting later
 // each cycle, so the projection carries an explicit uncertainty band rather
 // than pretending to a single date.
 //
-// THE 2026 BOTTOM IS NOW TREATED AS IN. Until 2026-09 this file still
-// projected a bottom that had already happened, so the chart drew a decline
-// into a low the market had left 83 days earlier. The low was $57,800 on
-// 2026-07-01 (Binance BTCUSDT daily low). Evidence it holds:
-//
-//   • +49.7% off it as of 2026-09-22, never revisited
-//   • price back above the 200DMA ($70.7k)
-//   • the same recovery profile the 2018-12 and 2022-11 bottoms showed
-//
-// But it does NOT look like prior bottoms in shape, and that is worth stating
-// rather than smoothing over:
-//
-//   top→bottom   268d   vs 363–411d historically   (much faster)
-//   depth        -54%    vs -77% to -86%             (much shallower)
-//
-// So either the cycle compressed — plausible with ETFs and treasury companies
-// absorbing supply — or this was an interim low in a longer bear that has not
-// finished. The projection takes the first reading because price action
-// supports it, and says so in the UI instead of hiding the assumption.
+// THE CURRENT CYCLE'S LOW IS NOT TYPED IN. From 2026-09 to 2026-12 this file
+// hardcoded $57,800 on 2026-07-01 as the confirmed bottom: +50% off it, back
+// above the 200-day average, never revisited. On 2026-12-05 price traded at
+// $40,833 and the chart was still calling July "observed, not projected".
+// A low is only a bottom in hindsight, so it is now read from the daily
+// series on every load — the lowest intraday low since the cycle's high —
+// and shown as "lowest so far", never as confirmed. It leaves the open cycle
+// and becomes a CYCLE_HISTORY bottom only when someone moves it there after
+// the next cycle is under way.
 
+// Closed cycles only: every date here is in hindsight and will not move.
 const CYCLE_HISTORY = [
     { halving: '2012-11-28', top: '2013-11-29', bottom: '2015-01-14' },
     { halving: '2016-07-09', top: '2017-12-17', bottom: '2018-12-15' },
     { halving: '2020-05-11', top: '2021-11-10', bottom: '2022-11-21' },
-    { halving: '2024-04-19', top: '2025-10-06', bottom: '2026-07-01' },
 ];
 
-// The confirmed low of the 2024-halving cycle, and the all-time high that
-// preceded it. Both are observed values, not estimates.
-const CYCLE_LOW  = { date: '2026-07-01', usd: 57800 };
-const CYCLE_HIGH = { date: '2025-10-06', usd: 126200 };
-
-// The 2026 bottom is excluded from the top->bottom average used to project
-// FUTURE bottoms: at 268 days it is a 3.5-sigma outlier against the other
-// three (363/376/411), and averaging it in would drag the 2029 projection
-// forward by about seven weeks on a single anomalous observation.
-const BOTTOM_LAG_SAMPLE = ['2015-01-14', '2018-12-15', '2022-11-21'];
+// The cycle still running. Its top and low come from the data (openCycle).
+const OPEN_CYCLE_HALVING = '2024-04-19';
 
 const NEXT_HALVING = new Date('2028-04-18').getTime();
 const DAY = 86400000;
 
+// The open cycle's high, and its lowest point after that high as it stood on
+// asOfTs — so a past date in the browser sees the low as it was known then,
+// not the one that came later. The high is the cycle's top as known today
+// (the highest intraday high since the last confirmed bottom, the definition
+// the drawdown signal uses), the same way the closed cycles' tops are dates
+// known in hindsight; the clock only marks it on dates after it happened.
+// Returns null before the data loads.
+function openCycle(asOfTs = Infinity) {
+    const daily = typeof SERIES !== 'undefined' ? SERIES?.daily : null;
+    if (!daily?.length) return null;
+    const from = Date.parse(CYCLE_HISTORY[CYCLE_HISTORY.length - 1].bottom + 'T00:00:00Z');
+
+    let high = null;
+    for (const d of daily) {
+        if (d.ts < from) continue;
+        const h = d.high ?? d.close;
+        if (!high || h > high.usd) high = { ts: d.ts, usd: h };
+    }
+    if (!high) return null;
+
+    let low = null;
+    for (const d of daily) {
+        if (d.ts <= high.ts || d.ts > asOfTs) continue;
+        const l = d.low ?? d.close;
+        if (!low || l < low.usd) low = { ts: d.ts, usd: l };
+    }
+    const last = daily.filter(d => d.ts <= asOfTs).pop();
+    return {
+        halving: Date.parse(OPEN_CYCLE_HALVING + 'T00:00:00Z'),
+        high,
+        low,                                    // lowest so far — not confirmed
+        lastClose: last ? last.close : null,
+        lastTs: last ? last.ts : null,
+    };
+}
+
+// Every cycle with its dates as timestamps: the closed ones from the table,
+// the open one from the data. Callers that need hindsight-free reads pass
+// asOfTs; the open cycle's low is then the low as of that date.
+function allCycles(asOfTs = Infinity) {
+    const p = s => Date.parse(s + 'T00:00:00Z');
+    const closed = CYCLE_HISTORY.map(c => ({
+        halving: p(c.halving), top: p(c.top), bottom: p(c.bottom), lowSoFar: false,
+    }));
+    const o = openCycle(asOfTs);
+    const open = {
+        halving: p(OPEN_CYCLE_HALVING),
+        top: o?.high?.ts ?? null,
+        bottom: o?.low?.ts ?? null,
+        lowSoFar: true,
+    };
+    return closed.concat([open]);
+}
+
 function cycleOffsets() {
     const toTop = [], topToBottom = [];
-    for (const c of CYCLE_HISTORY) {
-        const h = new Date(c.halving).getTime();
-        const t = new Date(c.top).getTime();
-        toTop.push(Math.round((t - h) / DAY));
-        // See BOTTOM_LAG_SAMPLE: the 2026 bottom is real but its 268-day lag
-        // is an outlier, so it does not shape projections of future bottoms.
-        if (c.bottom && BOTTOM_LAG_SAMPLE.includes(c.bottom)) {
-            topToBottom.push(Math.round((new Date(c.bottom).getTime() - t) / DAY));
-        }
+    // Halving→top uses every cycle with a top, the open one included: its high
+    // is the cycle's top unless price exceeds it before the next halving, in
+    // which case this moves with it. Top→bottom uses closed cycles only — an
+    // unconfirmed low would only drag the average toward wherever price
+    // happens to be today.
+    for (const c of allCycles()) {
+        if (c.top === null) continue;
+        toTop.push(Math.round((c.top - c.halving) / DAY));
+        if (!c.lowSoFar) topToBottom.push(Math.round((c.bottom - c.top) / DAY));
     }
     return { toTop, topToBottom };
 }
@@ -79,8 +115,9 @@ function stdev(a) {
     return Math.sqrt(mean(a.map(v => (v - m) ** 2)));
 }
 
-// Projected key dates. The current cycle's top AND bottom are both observed
-// now, so the only projections left are the 2028 halving and what follows it.
+// Projected key dates, plus the open cycle's high and lowest-so-far as read
+// from the data. The low is reported, never projected: the path below starts
+// from today's price and does not assume the low is in or still ahead.
 function projectCycleDates() {
     const { toTop, topToBottom } = cycleOffsets();
 
@@ -95,9 +132,13 @@ function projectCycleDates() {
     // bottom then gave most of it back, in 2023-24 it ran straight into the
     // halving. So we mark the halving itself and let the next top carry the
     // uncertainty, rather than inventing an interim peak.
+    const o = openCycle();
     return {
-        cycleLow:      { ts: Date.parse(CYCLE_LOW.date + 'T00:00:00Z'), usd: CYCLE_LOW.usd, observed: true },
-        cycleHigh:     { ts: Date.parse(CYCLE_HIGH.date + 'T00:00:00Z'), usd: CYCLE_HIGH.usd, observed: true },
+        cycleLow:      o?.low ? { ts: o.low.ts, usd: o.low.usd, soFar: true } : null,
+        cycleHigh:     o?.high ? { ts: o.high.ts, usd: o.high.usd } : null,
+        lastPrice:     o?.lastClose ?? null,
+        lastTs:        o?.lastTs ?? null,
+        openHalving:   o?.halving ?? null,
         nextHalving:   { ts: NEXT_HALVING },
         nextTop:       { ts: nextTopTs, loTs: nextTopTs - ttSd * DAY, hiTs: nextTopTs + ttSd * DAY },
         nextBottom:    { ts: nextBottomTs },
@@ -112,17 +153,19 @@ function projectCycleDates() {
 function projectScoreSeries(lastRealTs, lastRealScore) {
     const d = projectCycleDates();
     // What the seven-signal model actually read at past turning points:
-    // lows 95 / 91 / 95 / 86, tops 19 / 26 / 17. The two halvings it covers
-    // read 73 (2020) and 27 (2024, when ETF inflows had price near its high
-    // on halving day), so the halving anchor is their midpoint and the least
-    // certain of the three.
-    const SCORE_AT_BOTTOM = 92;
+    // lows 95 / 91 / 95 (2018, 2020, 2022), tops 19 / 26 / 17. The two halvings it
+    // covers read 73 (2020) and 27 (2024, when ETF inflows had price near its
+    // high on halving day), so the halving anchor is their midpoint and the
+    // least certain of the three. (Until 2026-12 the bottom anchor also
+    // averaged in 86, the reading at the July 2026 low that later broke.)
+    const SCORE_AT_BOTTOM = 94;
     const SCORE_AT_TOP     = 21;
     const SCORE_AT_HALVING = 50;
 
-    // The cycle bottom is behind us, so the path runs from here toward the
-    // 2028 halving and the top after it — no projected decline into a low the
-    // market already made.
+    // The path runs from today toward the 2028 halving and the top after it.
+    // It draws no further decline: whether this cycle's low is in is not
+    // something the schedule can say, and the notes under the chart state the
+    // lowest point so far instead.
     const anchors = [
         { ts: lastRealTs,          score: lastRealScore },
         { ts: d.nextHalving.ts,    score: SCORE_AT_HALVING, label: 'Halving 2028' },
@@ -166,37 +209,30 @@ function projectScoreSeries(lastRealTs, lastRealScore) {
 //
 // These are ASSUMPTIONS YOU SET, not model outputs. Change them freely.
 //
-// The current-cycle bottom is no longer an assumption: it is $57,800, observed
-// on 2026-07-01. Only the forward top is still a guess.
+// The current cycle's low is not an assumption either way: it is read from the
+// data as the lowest point so far (openCycle) and is not projected. Only the
+// forward top is a guess.
 const PRICE_ASSUMPTIONS = {
-    bottomUSD:   CYCLE_LOW.usd,   // OBSERVED, not projected
-    bottomLoUSD: CYCLE_LOW.usd,
-    bottomHiUSD: CYCLE_LOW.usd,
     nextTopUSD:   250000,  // projected 2029 cycle top (mid)
     nextTopLoUSD: 150000,  // magnitude decay is the dominant uncertainty here
     nextTopHiUSD: 400000,
 };
 
 function priceAssumptions() {
-    // Allow live override from the UI inputs, falling back to defaults.
-    const num = id => {
-        const el = document.getElementById(id);
-        const v = el ? parseFloat(el.value) : NaN;
-        return isNaN(v) ? null : v;
-    };
-    const bottomUSD  = num('assumeBottom') ?? PRICE_ASSUMPTIONS.bottomUSD;
-    const nextTopUSD = num('assumeTop')    ?? PRICE_ASSUMPTIONS.nextTopUSD;
+    // Allow live override from the UI input, falling back to the default.
+    const el = document.getElementById('assumeTop');
+    const v = el ? parseFloat(el.value) : NaN;
+    const nextTopUSD = isNaN(v) ? PRICE_ASSUMPTIONS.nextTopUSD : v;
 
-    // Bands scale with the mid so the ratio of uncertainty is preserved when
-    // the user overrides an assumption (otherwise the mid can end up sitting
-    // on or outside its own band).
-    const bScale = bottomUSD  / PRICE_ASSUMPTIONS.bottomUSD;
+    // The band scales with the mid so the ratio of uncertainty is preserved
+    // when the user overrides it (otherwise the mid can end up sitting on or
+    // outside its own band).
     const tScale = nextTopUSD / PRICE_ASSUMPTIONS.nextTopUSD;
 
     return {
-        bottomUSD,
-        bottomLoUSD:   PRICE_ASSUMPTIONS.bottomLoUSD  * bScale,
-        bottomHiUSD:   PRICE_ASSUMPTIONS.bottomHiUSD  * bScale,
+        // This cycle's lowest point so far, for scenarios that ask "what if
+        // price goes back there" (js/asset_projection.js). Null before load.
+        lowSoFarUSD:   openCycle()?.low?.usd ?? null,
         nextTopUSD,
         nextTopLoUSD:  PRICE_ASSUMPTIONS.nextTopLoUSD * tScale,
         nextTopHiUSD:  PRICE_ASSUMPTIONS.nextTopHiUSD * tScale,
@@ -213,16 +249,15 @@ function projectPriceSeries(lastRealTs, lastRealPrice) {
     const d = projectCycleDates();
     const A = priceAssumptions();
 
-    // Bands are already scaled to the (possibly overridden) mids.
-    const bLo = A.bottomLoUSD,  bHi = A.bottomHiUSD;
+    // The band is already scaled to the (possibly overridden) mid.
     const tLo = A.nextTopLoUSD, tHi = A.nextTopHiUSD;
 
     // Halving-year price is modelled as a fraction of the following top,
     // matching the shape used in the BTC Strategy project (~0.42x).
     const halvingMid = A.nextTopUSD * 0.42;
 
-    // No bottom anchor: it is behind us. The path runs from today's price to
-    // the 2028 halving, so the line no longer dives into a low already made.
+    // No bottom anchor: the path runs from today's price to the 2028 halving
+    // and assumes nothing about whether this cycle's low is in.
     const anchors = [
         { ts: lastRealTs,         mid: lastRealPrice, lo: lastRealPrice, hi: lastRealPrice },
         { ts: d.nextHalving.ts,   mid: halvingMid,    lo: halvingMid * 0.7, hi: halvingMid * 1.4 },

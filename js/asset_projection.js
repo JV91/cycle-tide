@@ -117,12 +117,14 @@ function assetProjectionScenarios(key, ctx) {
             btc: ctx.btcPrice,
             years: 0,
         },
-        {
-            label: 'Projected cycle bottom',
-            when: new Date(dates.nextHalving.ts).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }),
-            btc: A.bottomUSD,
+        // A retest of this cycle's lowest point so far (read from the data,
+        // not confirmed as the bottom), with dilution run to the halving.
+        ...(A.lowSoFarUSD ? [{
+            label: 'Back at the cycle low so far',
+            when: 'by ' + new Date(dates.nextHalving.ts).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }),
+            btc: A.lowSoFarUSD,
             years: yearsTo(dates.nextHalving.ts),
-        },
+        }] : []),
         {
             label: 'Projected next top',
             when: new Date(dates.nextTop.ts).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }),

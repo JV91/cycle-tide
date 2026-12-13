@@ -12,25 +12,25 @@
 //   * it would read 100 for about 40% of every cycle, the same constant uplift
 //     that got four signals removed;
 //   * it cannot react: if the cycle breaks, a clock stays confidently wrong for
-//     years, where every scored signal would move with the market;
-//   * this cycle has already drifted — the 2026 low came on day 803 against
-//     777-924 before, and far shallower (-54% against -77% to -86%).
+//     years, where every scored signal would move with the market.
 //
 // So it is context for reading the score, with its own evidence stated.
 //
-// The windows drawn for past tops and bottoms come from the OTHER cycles, never
-// the one being viewed. Browsing back to 2021 therefore shows what the clock
-// would have suggested then, not a window that already contains the answer.
+// The windows drawn for past tops and bottoms come from the OTHER closed
+// cycles, never the one being viewed. Browsing back to 2021 therefore shows
+// what the clock would have suggested then, not a window that already contains
+// the answer. The open cycle's top and lowest-so-far are read from the price
+// data (js/projection.js, openCycle); the low is taken as of the viewed date,
+// so a past date shows the low as it was known then, and it is labelled as
+// the lowest so far rather than a bottom.
 
 function cycleClock(ts) {
-    const cycles = CYCLE_HISTORY.map(c => {
-        const h = Date.parse(c.halving + 'T00:00:00Z');
-        return {
-            h,
-            topTs: c.top ? Date.parse(c.top + 'T00:00:00Z') : null,
-            bottomTs: c.bottom ? Date.parse(c.bottom + 'T00:00:00Z') : null,
-        };
-    });
+    // Halving-to-turning-point days: closed cycles from the table, the open one
+    // from the data. The open cycle's low is excluded from the windows drawn
+    // for other cycles because it is not confirmed.
+    const cycles = allCycles(ts).map(c => ({
+        h: c.halving, topTs: c.top, bottomTs: c.bottom, lowSoFar: c.lowSoFar,
+    }));
     for (const c of cycles) {
         c.topDay = c.topTs ? Math.round((c.topTs - c.h) / DAY) : null;
         c.bottomDay = c.bottomTs ? Math.round((c.bottomTs - c.h) / DAY) : null;
@@ -50,7 +50,8 @@ function cycleClock(ts) {
     const others = cycles.filter((c, i) => i !== k);
 
     const range = key => {
-        const v = others.map(c => c[key]).filter(x => x !== null);
+        const v = others.filter(c => !(key === 'bottomDay' && c.lowSoFar))
+            .map(c => c[key]).filter(x => x !== null);
         return v.length ? { lo: Math.min(...v), hi: Math.max(...v), n: v.length } : null;
     };
     const tops = range('topDay'), bottoms = range('bottomDay');
@@ -59,7 +60,9 @@ function cycleClock(ts) {
     const ownTop = cur?.topTs && cur.topTs <= ts ? cur.topDay : null;
     const ownBottom = cur?.bottomTs && cur.bottomTs <= ts ? cur.bottomDay : null;
 
-    return { start, end, length, day, tops, bottoms, ownTop, ownBottom,
+    const ownLowSoFar = !!cur?.lowSoFar;
+
+    return { start, end, length, day, tops, bottoms, ownTop, ownBottom, ownLowSoFar,
              toNext: Math.max(0, Math.ceil((end - ts) / DAY)), nextEstimated: end >= NEXT_HALVING };
 }
 
@@ -83,7 +86,9 @@ function renderCycleClock(ts) {
 
     const own = [
         c.ownTop !== null ? `this cycle topped on day ${c.ownTop}` : null,
-        c.ownBottom !== null ? `made its low on day ${c.ownBottom}` : null,
+        c.ownBottom !== null
+            ? (c.ownLowSoFar ? `its lowest point so far came on day ${c.ownBottom}` : `made its low on day ${c.ownBottom}`)
+            : null,
     ].filter(Boolean).join(' and ');
 
     el.innerHTML = `
@@ -99,7 +104,7 @@ function renderCycleClock(ts) {
             <div class="cc-zone cc-zone-bottom" style="left:${pct(B.lo)}%;width:${pct(B.hi) - pct(B.lo)}%"
                  title="Earlier cycles bottomed on days ${B.lo}–${B.hi}"></div>
             ${c.ownTop !== null ? `<div class="cc-mark cc-mark-top" style="left:${pct(c.ownTop)}%" title="This cycle's top, day ${c.ownTop}"></div>` : ''}
-            ${c.ownBottom !== null ? `<div class="cc-mark cc-mark-bottom" style="left:${pct(c.ownBottom)}%" title="This cycle's low, day ${c.ownBottom}"></div>` : ''}
+            ${c.ownBottom !== null ? `<div class="cc-mark cc-mark-bottom" style="left:${pct(c.ownBottom)}%" title="${c.ownLowSoFar ? 'This cycle\'s lowest point so far (not confirmed)' : 'This cycle\'s low'}, day ${c.ownBottom}"></div>` : ''}
             <div class="cc-now" style="left:${pct(c.day)}%" title="Day ${c.day}"></div>
         </div>
         <div class="cc-scale">
@@ -112,6 +117,6 @@ function renderCycleClock(ts) {
         </div>
         <p class="cc-read">${read}${own ? ` ${own.charAt(0).toUpperCase() + own.slice(1)}.` : ''}
             ${c.toNext.toLocaleString('en-US')} days to the next halving.</p>
-        <p class="cc-note">Calendar only — it knows nothing about price. Built from four cycles, and this
-            one has already run early and shallower than the others, so read it beside the score, not instead of it.</p>`;
+        <p class="cc-note">Calendar only — it knows nothing about price. Built from three finished cycles
+            and one still running, so read it beside the score, not instead of it.</p>`;
 }

@@ -392,14 +392,38 @@ function renderProjectionNotes(proj, pricePr) {
     const d = proj.dates;
     const A = pricePr ? pricePr.assumptions : null;
     const k = v => '$' + Math.round(v / 1000) + 'k';
+    const fmtDay = ts => new Date(ts).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+    // This cycle so far, every figure read from the price data.
+    const lo = d.cycleLow, hi = d.cycleHigh;
+    let soFar = '';
+    if (lo && hi) {
+        const depth = (lo.usd / hi.usd - 1) * 100;
+        const lag = Math.round((lo.ts - hi.ts) / DAY);
+        // Whole days between the low's candle and today's candle.
+        const ago = d.lastPrice && d.lastTs ? Math.max(0, Math.round((d.lastTs - lo.ts) / DAY)) : null;
+        const off = d.lastPrice ? (d.lastPrice / lo.usd - 1) * 100 : null;
+        const btLo = Math.min(...stats.topToBottom), btHi = Math.max(...stats.topToBottom);
+        soFar = `
+            <strong>This cycle's low is not known yet.</strong> The high was
+            ${k(hi.usd)} on ${fmtDay(hi.ts)}. The lowest price since then is
+            ${k(lo.usd)} on ${fmtDay(lo.ts)} (${depth.toFixed(0)}%)${ago !== null
+                ? `, ${ago} day${ago === 1 ? '' : 's'} ago, and price is ${off >= 0 ? '+' : ''}${off.toFixed(0)}% from it` : ''}.
+            That figure is read from the price data on every load, so if price goes
+            lower it moves with it. A low is only a bottom in hindsight: until December
+            2026 this page treated a July low as confirmed after a 50% rally, and it broke.
+            For scale, earlier bears ran ${btLo}–${btHi} days from top to bottom and fell
+            77–86%; this one has run ${lag} days to its lowest point so far.`;
+    }
 
     el.innerHTML = `
+        ${lo ? `
         <div class="proj-item proj-observed">
-            <span class="proj-label">Cycle bottom</span>
-            <span class="proj-value">${fmtD(d.cycleLow.ts)}</span>
-            <span class="proj-range">observed, not projected</span>
-            <span class="proj-price">${k(d.cycleLow.usd)}</span>
-        </div>
+            <span class="proj-label">Cycle low so far</span>
+            <span class="proj-value">${fmtD(lo.ts)}</span>
+            <span class="proj-range">lowest since the top · not confirmed</span>
+            <span class="proj-price">${k(lo.usd)}</span>
+        </div>` : ''}
         <div class="proj-item">
             <span class="proj-label">Next halving</span>
             <span class="proj-value">${fmtD(d.nextHalving.ts)}</span>
@@ -419,22 +443,14 @@ function renderProjectionNotes(proj, pricePr) {
             <button id="resetAssume" class="refresh-btn">Reset</button>
         </div>` : ''}
         <p class="proj-basis">
-            <strong>This cycle's turning points are both observed now.</strong> The high was
-            ${k(d.cycleHigh.usd)} on ${fmtD(d.cycleHigh.ts)}; the low was ${k(d.cycleLow.usd)} on
-            ${fmtD(d.cycleLow.ts)}, and price has since recovered well above it without
-            revisiting. Note this bottom does not match the shape of prior ones — it came
-            268 days after the top against 363–411 historically, and fell 54% against 77–86%
-            — so it is faster and shallower than every previous bear. If that is because the
-            cycle compressed, what follows is a normal advance; if it was an interim low,
-            the projection below is early. Price action currently supports the first reading.
-            <br><br>
+            ${soFar ? soFar + '<br><br>' : ''}
             <strong>Timing</strong> for what is ahead is projected from past cycles:
             ${Math.min(...stats.toTop)}–${Math.max(...stats.toTop)}
             days halving→top (mean ${Math.round(stats.ttMean)}d),
             ${Math.min(...stats.topToBottom)}–${Math.max(...stats.topToBottom)} days top→bottom
-            (mean ${Math.round(stats.btMean)}d). The 2026 bottom is excluded from that
-            top→bottom average: at 268 days it is a large enough outlier that including it
-            would drag the 2029 projection forward on a single observation.
+            (mean ${Math.round(stats.btMean)}d). This cycle's low stays out of the
+            top→bottom average until it is confirmed. The projected path starts from
+            today's price and does not assume the low is in.
             <br><br>
             <strong>Price is not projected by the model at all</strong> — the forward top is the
             assumption you set above, drawn as a band because cycle magnitude has decayed

@@ -475,7 +475,18 @@ function renderBacktest() {
     tbody.innerHTML = '';
     const { first, last } = dayBounds();
 
-    for (const ev of BACKTEST_EVENTS) {
+    // The open cycle's lowest point so far, read from the data each render.
+    const events = [...BACKTEST_EVENTS];
+    const oc = typeof openCycle === 'function' ? openCycle() : null;
+    if (oc?.low && oc?.high) {
+        const iso = new Date(oc.low.ts).toISOString().slice(0, 10);
+        const usd = Math.round(oc.low.usd / 100) * 100;
+        const pct = Math.round((oc.low.usd / oc.high.usd - 1) * 100);
+        events.push({ date: iso,
+            label: `${iso.slice(0, 7)} lowest so far (~$${usd.toLocaleString('en-US')}, ${pct}%, not confirmed)` });
+    }
+
+    for (const ev of events) {
         const evTs = Date.parse(ev.date + 'T00:00:00Z');   // the event's own day
         if (evTs < first || evTs > last) continue;   // no data — omit entirely
 

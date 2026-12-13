@@ -102,12 +102,14 @@ async function cachedFetch(name, fetcher, ttlMs = CACHE_TTL_MS) {
 // ── BTC daily price history (Binance klines, 1d, paginated back to genesis-ish) ──
 async function fetchBTCDaily() {
     // Belt-and-braces alongside the cache version bump: if a cached series
-    // somehow lacks `high`, discard it rather than computing a wrong ATH from
-    // closes. A silently-wrong number is worse than one refetch.
+    // somehow lacks `high` or `low`, discard it rather than computing a wrong
+    // ATH or cycle low from closes. A silently-wrong number is worse than one
+    // refetch.
     try {
         const cache = loadCache();
         const cached = cache.btc_daily?.data;
-        if (Array.isArray(cached) && cached.length && cached[cached.length - 1].high === undefined) {
+        const tail = Array.isArray(cached) && cached.length ? cached[cached.length - 1] : null;
+        if (tail && (tail.high === undefined || tail.low === undefined)) {
             delete cache.btc_daily;
             saveCache(cache);
         }
@@ -128,9 +130,11 @@ async function fetchBTCDaily() {
         // Keep the intraday high alongside the close: ATH (and therefore
         // drawdown-from-ATH, a 15-point signal) is conventionally measured
         // against the true high, not the daily close. Using closes understated
-        // the 2025 top by ~$1,540.
+        // the 2025 top by ~$1,540. The intraday low is kept for the same
+        // reason on the other side: the current cycle's low is read from it
+        // (js/projection.js) instead of being typed in.
         return all
-            .map(k => ({ ts: k[0], close: parseFloat(k[4]), high: parseFloat(k[2]) }))
+            .map(k => ({ ts: k[0], close: parseFloat(k[4]), high: parseFloat(k[2]), low: parseFloat(k[3]) }))
             .filter(p => p.close > 0)
             .sort((a, b) => a.ts - b.ts);
     });

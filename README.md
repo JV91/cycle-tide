@@ -25,12 +25,14 @@ accumulation-favourable.
 What the composite read at each cycle turning point (lows should be high,
 tops low):
 
-| 2018 bottom | 2020 low | 2021 tops | 2022 bottom | 2025 top | 2026 low |
+| 2018 bottom | 2020 low | 2021 tops | 2022 bottom | 2025 top | 2026 low so far |
 |---|---|---|---|---|---|
-| 95 | 91 | 19 / 26 | 95 | 17 | 86 |
+| 95 | 91 | 19 / 26 | 95 | 17 | 94 (Dec 5) |
 
 Readings before 2022 use only the signals whose data reaches back that far
-(58–73% of the weight).
+(58–73% of the weight). The last column is not a confirmed bottom: an earlier
+version listed the July 2026 low here (86), and price broke below it in
+December.
 
 **Four signals were removed on 2026-10-10** — MVRV Z-Score, Puell Multiple,
 Pi Cycle Top and the perp funding rate. Scored at every turning point their
@@ -48,7 +50,7 @@ peaked at 3.79× in 2021 but only 2.33× in 2025, so it read 56 at the 2025
 all-time high. It is now ranked against its own last four years, which read 10
 at that top and reached the warning zone 138 days earlier with 14% of the rise
 left. The cost: slightly less sharp at the 2021 tops, 82 rather than 100 at the
-2026 low, and tested on only three tops. Drawdown from ATH was tested the same
+July 2026 low (since broken), and tested on only three tops. Drawdown from ATH was tested the same
 way and left fixed — ranking it made returns after its "top" readings higher
 than after its "bottom" readings.
 
@@ -105,9 +107,21 @@ Calibrated on three cycles and checked on the fourth, a days-since-halving
 clock placed every held-out top at 12–21 and every held-out bottom at 72–100
 on a 0–100 scale. It is still kept out of the score: four cycles is all the
 evidence there is, it would sit at 100 for about 40% of every cycle, it cannot
-react if the cycle breaks, and this cycle has already run early and shallower
-(low on day 803 at −54%, against days 777–924 at −77% to −86%). The windows it
-draws come from the other cycles, never the one being viewed.
+react if the cycle breaks. (The held-out check used a July 2026 low on day 803
+as this cycle's bottom; price broke below it in December, so that one result
+no longer stands.) The windows it draws come from the other finished cycles,
+never the one being viewed.
+
+### The current cycle's low is read from the data
+
+Until December 2026 the July 2026 low ($57,800) was typed in as this cycle's
+confirmed bottom. It had held five months and rallied 50%. Price then broke it
+($40,833 intraday on 2026-12-05). The low is now never typed in: on every load
+the app takes the lowest intraday low since the cycle's high and labels it
+**lowest so far, not confirmed** in the projection notes, the cycle clock and
+the backtest table. When browsing a past date the clock shows the low as it
+stood on that date. That low is kept out of the top→bottom timing average
+until the cycle is over.
 
 Click any signal in the dashboard to see what it tracks, why it's predictive,
 its threshold bands, and — importantly — its caveats.
