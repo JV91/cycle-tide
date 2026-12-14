@@ -1,21 +1,21 @@
 {
-  "generated": "2026-12-13T17:26:20.122Z",
+  "generated": "2026-12-14T18:58:25.774Z",
   "note": "Strive capital structure parsed from the most recent 8-K bitcoin-purchase announcement, which tabulates holdings, share classes and preferred. Filed roughly weekly, so this is far fresher than the quarterly 10-Q figures.",
   "company": "ASST",
-  "asOf": "2026-12-04",
-  "filed": "2026-12-07",
-  "accession": "0001628280-26-077537",
-  "btcHoldings": 43542,
-  "classA": 119673110,
+  "asOf": "2026-12-11",
+  "filed": "2026-12-14",
+  "accession": "0001628280-26-078732",
+  "btcHoldings": 44310,
+  "classA": 120764504,
   "classB": 8180825,
-  "effectiveShares": 127853935,
-  "dilutedShares": 130567252,
+  "effectiveShares": 128945329,
+  "dilutedShares": 131658646,
   "warrantShares": null,
   "sataShares": 14030176,
   "sataStatedAmount": 100,
-  "cashUsd": 454200000,
-  "strcFairValueUsd": 43965000,
-  "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1920406/000162828026077537/asst-20261207.htm",
+  "cashUsd": 425300000,
+  "strcFairValueUsd": 46440000,
+  "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1920406/000162828026078732/asst-20261214.htm",
   "history": [
     {
       "asOf": "2026-07-24",
@@ -336,6 +336,22 @@
       "cashUsd": 454200000,
       "strcFairValueUsd": 43965000,
       "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1920406/000162828026077537/asst-20261207.htm"
+    },
+    {
+      "asOf": "2026-12-11",
+      "filed": "2026-12-14",
+      "accession": "0001628280-26-078732",
+      "btcHoldings": 44310,
+      "classA": 120764504,
+      "classB": 8180825,
+      "effectiveShares": 128945329,
+      "dilutedShares": 131658646,
+      "warrantShares": null,
+      "sataShares": 14030176,
+      "sataStatedAmount": 100,
+      "cashUsd": 425300000,
+      "strcFairValueUsd": 46440000,
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1920406/000162828026078732/asst-20261214.htm"
     }
   ]
 }
